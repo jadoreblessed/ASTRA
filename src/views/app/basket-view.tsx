@@ -89,10 +89,11 @@ async function placeOrder(
 }
 
 export const BasketView = ({ basket, onBack, onLogin }: BasketViewProps) => {
-  const { asset, live, user, config, refresh } = useAppData();
+  const { asset, live, user, config, positions, refresh } = useAppData();
   const [range, setRange] = useState<Range>("30");
   const [side, setSide] = useState<Side>("buy");
-  const [amount, setAmount] = useState(live ? "1" : "100");
+  const [buyAmount, setBuyAmount] = useState(live ? "1" : "100");
+  const [shareAmount, setShareAmount] = useState<{ basketId: string; value: string } | null>(null);
   const [currency, setCurrency] = useState<"USDC" | "SOL">("USDC");
   const [hovered, setHovered] = useState<string | null>(null);
   const [quote, setQuote] = useState<ApiQuote | null>(null);
@@ -122,6 +123,20 @@ export const BasketView = ({ basket, onBack, onLogin }: BasketViewProps) => {
   const series = basket.history.slice(-Number(range));
   const labels = useMemo(() => labelsFor(series.length), [series.length]);
 
+  const availableShares = positions.find((position) => position.basket === basket.id)?.shares;
+  const availableAmount = availableShares?.toFixed(6).replace(/\.?0+$/, "") ?? "";
+  const amount = side === "buy" ? buyAmount : (shareAmount?.basketId === basket.id ? shareAmount.value : availableAmount);
+  const updateAmount = (value: string) => {
+    if (side === "buy") setBuyAmount(value);
+    else setShareAmount({ basketId: basket.id, value });
+  };
+  const changeSide = (next: Side) => {
+    if (next === side) return;
+    if (side === "buy") setShareAmount(null);
+    setQuote(null);
+    setQuoteError(null);
+    setSide(next);
+  };
   const value = Number(amount) || 0;
   const solPrice = asset("SOL")?.price ?? 0;
   const usd = currency === "USDC" ? value : value * solPrice;
@@ -161,6 +176,7 @@ export const BasketView = ({ basket, onBack, onLogin }: BasketViewProps) => {
       window.setTimeout(onLogin, 900);
       return;
     }
+    if (value <= 0) return note("Enter an amount.");
     try {
       note("Placing your order…");
       await placeOrder({ basket: basket.id, side, amount: value, currency }, user.custodial, note);
@@ -307,7 +323,7 @@ export const BasketView = ({ basket, onBack, onLogin }: BasketViewProps) => {
         <Reveal delay={180} y={24} className={`${GLASS} sticky top-[96px] flex flex-col gap-[18px] p-[22px] max-pad-sm:static`}>
           <Segmented<Side>
             value={side}
-            onChange={setSide}
+            onChange={changeSide}
             className="w-full justify-between"
             options={[
               { value: "buy", label: "Buy" },
@@ -334,7 +350,7 @@ export const BasketView = ({ basket, onBack, onLogin }: BasketViewProps) => {
               <input
                 inputMode="decimal"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+                onChange={(e) => updateAmount(e.target.value.replace(/[^0-9.]/g, ""))}
                 className="w-full bg-transparent font-mono text-[34px] leading-none text-white outline-none placeholder:text-white/25"
                 placeholder="0"
                 aria-label="Amount"
@@ -345,6 +361,20 @@ export const BasketView = ({ basket, onBack, onLogin }: BasketViewProps) => {
             </span>
           </label>
 
+          {side !== "buy" && availableAmount && (
+            <div className="flex items-center justify-between font-mulish text-sm text-white/65">
+              <span>Available {availableAmount} {basket.code}</span>
+              <button
+                type="button"
+                onClick={() => setShareAmount(null)}
+                aria-label={`Use full ${basket.code} balance`}
+                className="px-3 py-2 text-accent-400"
+              >
+                Max
+              </button>
+            </div>
+          )}
+
           {side === "buy" && (
             <div className="flex gap-[8px]">
               {/* While orders are capped (smoke-test phase) the chips stay inside the cap. */}
@@ -354,7 +384,7 @@ export const BasketView = ({ basket, onBack, onLogin }: BasketViewProps) => {
                   <Hover key={v} tag="div" from={{ scale: 1 }} to={{ scale: 1.06 }} config={HOVER} className="flex-1">
                     <button
                       type="button"
-                      onClick={() => setAmount(shown)}
+                      onClick={() => setBuyAmount(shown)}
                       className={`w-full rounded-full border py-[9px] font-mulish text-[14px] ${amount === shown ? "border-accent-400/60 bg-accent-500/15 text-white" : "border-white/[0.1] bg-white/[0.03] text-white/65 hover:text-white"}`}
                     >
                       {currency === "USDC" ? `$${v}` : `${shown} SOL`}
