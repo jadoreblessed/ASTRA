@@ -10,6 +10,7 @@ import { siteRoutes } from "./routes/site.js";
 import { authRoutes } from "./routes/auth.js";
 import { tradeRoutes } from "./routes/trade.js";
 import { adminRoutes } from "./routes/admin.js";
+import { startWorker } from "./workers/index.js";
 
 /** The public API — read-only market data, login, quotes, orders. Holds no keys. */
 export async function buildApi() {
@@ -24,9 +25,11 @@ export async function buildApi() {
     reply.code(err.statusCode && err.statusCode < 500 ? err.statusCode : 500).send({ error: err.statusCode && err.statusCode < 500 ? err.message : "Something went wrong." });
   });
   await app.register(siteRoutes);
-  await app.register(authRoutes);
-  await app.register(tradeRoutes);
-  await app.register(adminRoutes);
+  if (!config.ASTRA_READ_ONLY) {
+    await app.register(authRoutes);
+    await app.register(tradeRoutes);
+    await app.register(adminRoutes);
+  }
   return app;
 }
 
@@ -39,7 +42,9 @@ export async function startApi(): Promise<void> {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  startApi().catch((err) => {
+  startApi().then(async () => {
+    if (config.ASTRA_READ_ONLY) await startWorker();
+  }).catch((err) => {
     log.error({ err }, "api failed to start");
     process.exit(1);
   });

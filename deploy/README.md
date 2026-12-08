@@ -3,6 +3,21 @@
 Без Docker: обычный Ubuntu, Postgres, Node, Caddy (сам делает HTTPS) и systemd.
 Весь запуск занимает минут 15, и скрипт всё ставит сам.
 
+## Режим просмотра на Render
+
+Для временного запуска каталога и рыночных данных создайте один Web Service
+с отдельной PostgreSQL. В Render укажите `NODE_VERSION=22.23.5`,
+`DATABASE_URL` для этой базы и `NEXT_PUBLIC_SITE_URL` для адреса сайта.
+
+- Build Command:
+  `npm ci --include=dev && npm --prefix server ci --include=dev && npm --prefix server run build && ASTRA_RENDER_PREVIEW=1 npm run build`
+- Start Command: `bash deploy/render-preview.sh`
+- Health Check Path: `/health`
+
+Этот режим показывает публичные рыночные данные. Торговля, вход в кошелёк
+и выплаты выключены. При переходе бесплатного сервиса в спящий режим
+обновление цен приостанавливается до следующего запроса.
+
 ## Что нужно заранее
 
 - **Сервер:** Ubuntu 24.04 (или 22.04), 2 ГБ памяти, 20 ГБ диска. Hetzner, DigitalOcean, что угодно.

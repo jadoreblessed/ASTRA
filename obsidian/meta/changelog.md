@@ -5,6 +5,13 @@ updated: 2026-11-16
 
 # Changelog
 
+## 2026-12-08 — read-only recovery deployment
+
+- Updated Next.js to 16.5.1 and React to 19.3.1.
+- Added a Render start command for the public site and market data. The
+  recovery service uses its own database and disables wallet sign-in, trading
+  and payout processing while the original database is unavailable.
+
 Chronological log of notable changes to the project. Newest first.
 This is a human-curated log — not a mirror of `git log`.
 

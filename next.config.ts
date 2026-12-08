@@ -11,6 +11,20 @@ const nextConfig: NextConfig = {
   // Drop the `X-Powered-By: Next.js` response header.
   poweredByHeader: false,
 
+  env: process.env.ASTRA_RENDER_PREVIEW === "1"
+    ? { NEXT_PUBLIC_API_URL: "" }
+    : undefined,
+
+  async rewrites() {
+    if (process.env.ASTRA_RENDER_PREVIEW !== "1") return [];
+    return {
+      fallback: ["/health", "/api/:path*"].map((source) => ({
+        source,
+        destination: `http://127.0.0.1:8080${source}`,
+      })),
+    };
+  },
+
   compiler: {
     // Strip `console.*` from production bundles, keeping error/warn for
     // monitoring. Left on in dev so logs stay available.

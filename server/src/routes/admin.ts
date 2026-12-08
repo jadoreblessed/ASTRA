@@ -7,7 +7,7 @@ import { one, query } from "../db.js";
 import { log } from "../logger.js";
 import { isPaused, spentLamports } from "../policy/limits.js";
 import { vaultFreeLamports } from "../services/costs.js";
-import { saveSiteLinks, siteLinks, type SiteLinks } from "../services/site-links.js";
+import { saveSiteLinks, type SiteLinks } from "../services/site-links.js";
 import { signer } from "../signer/client.js";
 import { safeEqual } from "../util/crypto.js";
 
@@ -47,8 +47,6 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     }
     return true;
   };
-
-  app.get("/api/site", async () => ({ links: await siteLinks() }));
 
   const strict = { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } };
 

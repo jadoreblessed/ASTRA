@@ -67,6 +67,7 @@ export async function startWorker(): Promise<void> {
     await settleUnits();
   });
   every(30_000, "history", () => backfillHistory(10));
+  if (config.ASTRA_READ_ONLY) return;
   every(5_000, "orders", processOrders);
   every(30_000, "payouts", processPayouts);
   every(15 * 60_000, "sweep", sweepExpired);

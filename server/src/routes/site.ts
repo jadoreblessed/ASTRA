@@ -9,6 +9,7 @@ import { isPaused, spentLamports } from "../policy/limits.js";
 import { emailLoginOn } from "../http/auth.js";
 import { assetViews, basketView, basketViews, usd } from "../services/views.js";
 import { navHistory } from "../services/nav.js";
+import { siteLinks } from "../services/site-links.js";
 
 /** The vault's own SOL (what pays fees and rent), cached briefly. */
 let vaultSol: { at: number; sol: number | null } = { at: 0, sol: null };
@@ -27,7 +28,7 @@ async function vaultBalance(): Promise<number | null> {
 export async function siteRoutes(app: FastifyInstance): Promise<void> {
   app.get("/health", async () => ({
     ok: true,
-    signer: await signerUp(),
+    signer: !config.ASTRA_READ_ONLY && await signerUp(),
     trading: config.TRADING_ENABLED,
     cluster: config.SOLANA_CLUSTER,
   }));
@@ -36,15 +37,17 @@ export async function siteRoutes(app: FastifyInstance): Promise<void> {
     cluster: config.SOLANA_CLUSTER,
     trading: config.TRADING_ENABLED && !(await isPaused()),
     platformFeeBps: config.PLATFORM_FEE_BPS,
-    emailLogin: emailLoginOn(),
-    vault: await vaultAddress(),
-    vaultSol: await vaultBalance(),
+    emailLogin: !config.ASTRA_READ_ONLY && emailLoginOn(),
+    vault: config.ASTRA_READ_ONLY ? "" : await vaultAddress(),
+    vaultSol: config.ASTRA_READ_ONLY ? null : await vaultBalance(),
     maxOrderUsd: config.MAX_ORDER_USD,
     maxSlippageBps: config.MAX_SLIPPAGE_BPS,
     maxBasketAssets: config.MAX_BASKET_ASSETS,
     spendCapSol: config.MAX_TOTAL_SPEND_LAMPORTS / 1e9,
     spentSol: Math.max(0, await spentLamports()) / 1e9,
   }));
+
+  app.get("/api/site", async () => ({ links: await siteLinks() }));
 
   app.get("/api/stats", async () => {
     const baskets = await basketViews(false);

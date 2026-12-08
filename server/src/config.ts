@@ -26,6 +26,7 @@ const schema = z.object({
   DATABASE_URL: z.string().default(""),
   PGLITE_DIR: z.string().default("./.data/pg"),
   DATABASE_POOL_MAX: z.coerce.number().default(10),
+  ASTRA_READ_ONLY: bool.default(false),
 
   // ---------------------------------------------------------------- chain
   SOLANA_CLUSTER: z.enum(["devnet", "mainnet-beta"]).default("mainnet-beta"),
@@ -95,6 +96,11 @@ if (!parsed.success) {
 
 export const config: Config = parsed.data;
 export const isProd = config.NODE_ENV === "production";
+
+if (config.ASTRA_READ_ONLY && config.TRADING_ENABLED) {
+  console.error("Trading must be disabled in read-only mode.");
+  process.exit(1);
+}
 
 if (config.TRADING_ENABLED && !config.MASTER_KEY) {
   console.error("TRADING_ENABLED needs a real MASTER_KEY — the dev key is public. Run `npm run live:setup`.");
