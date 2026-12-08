@@ -92,12 +92,12 @@ export const AppDataProvider = ({ initial, children }: { initial: AppContent; ch
       return;
     }
     try {
-      const me = await api<{ user: ApiUser; positions: ApiPosition[]; orders: ApiOrder[] }>("/api/me");
+      const me = await api<{ user: ApiUser; positions: ApiPosition[]; orders: ApiOrder[]; readOnly?: boolean }>("/api/me");
       setUser(me.user);
       setPositions(me.positions);
       setOrders(me.orders);
       // A payment a previous visit signed but never saw confirmed.
-      void resumeDeposits();
+      if (!me.readOnly) void resumeDeposits();
     } catch {
       session.set(null);
       setUser(null);

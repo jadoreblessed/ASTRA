@@ -25,8 +25,8 @@ export async function buildApi() {
     reply.code(err.statusCode && err.statusCode < 500 ? err.statusCode : 500).send({ error: err.statusCode && err.statusCode < 500 ? err.message : "Something went wrong." });
   });
   await app.register(siteRoutes);
+  await app.register(authRoutes);
   if (!config.ASTRA_READ_ONLY) {
-    await app.register(authRoutes);
     await app.register(tradeRoutes);
     await app.register(adminRoutes);
   }

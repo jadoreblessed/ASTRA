@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { config } from "../config.js";
 import { query } from "../db.js";
 import { signer } from "../signer/client.js";
 import { createChallenge, emailLoginOn, endSession, requireUser, startEmail, userFor, validEmail, verifyChallenge, verifyEmail } from "../http/auth.js";
@@ -11,21 +12,6 @@ const signedBody = z.object({ wallet: z.string().min(32).max(44), nonce: z.strin
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   const strict = { config: { rateLimit: { max: 8, timeWindow: "10 minutes" } } };
-
-  app.post("/api/auth/email/start", strict, async (req, reply) => {
-    if (!emailLoginOn()) return reply.code(503).send({ error: "Email login isn't set up yet — connect a wallet instead.", code: "email_off" });
-    const p = emailBody.safeParse(req.body);
-    if (!p.success || !validEmail(p.data.email)) return reply.code(400).send({ error: "That email doesn't look right." });
-    return { sent: true, ...(await startEmail(p.data.email)) };
-  });
-
-  app.post("/api/auth/email/verify", strict, async (req, reply) => {
-    const p = codeBody.safeParse(req.body);
-    if (!p.success) return reply.code(400).send({ error: "Enter the six-digit code." });
-    const token = await verifyEmail(p.data.email, p.data.code);
-    if (!token) return reply.code(401).send({ error: "That code is wrong or expired." });
-    return { token };
-  });
 
   app.post("/api/auth/wallet/nonce", async (req, reply) => {
     const p = walletBody.safeParse(req.body);
@@ -60,12 +46,30 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       user: { id: u.id, email: u.email, wallet: u.wallet, custodial: u.custodial },
       positions: rows.map((r) => ({ basket: r.basket_id, code: r.code, name: r.name, shares: Number(r.shares_raw) / 1e6 })),
       orders,
+      readOnly: config.ASTRA_READ_ONLY,
     };
   });
 
   app.post("/api/auth/logout", async (req) => {
     await endSession(req);
     return { ok: true };
+  });
+
+  if (config.ASTRA_READ_ONLY) return;
+
+  app.post("/api/auth/email/start", strict, async (req, reply) => {
+    if (!emailLoginOn()) return reply.code(503).send({ error: "Email login isn't set up yet — connect a wallet instead.", code: "email_off" });
+    const p = emailBody.safeParse(req.body);
+    if (!p.success || !validEmail(p.data.email)) return reply.code(400).send({ error: "That email doesn't look right." });
+    return { sent: true, ...(await startEmail(p.data.email)) };
+  });
+
+  app.post("/api/auth/email/verify", strict, async (req, reply) => {
+    const p = codeBody.safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: "Enter the six-digit code." });
+    const token = await verifyEmail(p.data.email, p.data.code);
+    if (!token) return reply.code(401).send({ error: "That code is wrong or expired." });
+    return { token };
   });
 
   /** The custodial key, to its owner, only within minutes of a login. */
