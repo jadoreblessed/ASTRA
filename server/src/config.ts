@@ -27,6 +27,8 @@ const schema = z.object({
   PGLITE_DIR: z.string().default("./.data/pg"),
   DATABASE_POOL_MAX: z.coerce.number().default(10),
   ASTRA_READ_ONLY: bool.default(false),
+  /** When set, only this Phantom wallet can open orders in the first hosted test. */
+  ASTRA_FIRST_TEST_WALLET: z.string().trim().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/).or(z.literal("")).default(""),
 
   // ---------------------------------------------------------------- chain
   SOLANA_CLUSTER: z.enum(["devnet", "mainnet-beta"]).default("mainnet-beta"),

@@ -5,6 +5,12 @@ updated: 2026-11-16
 
 # Changelog
 
+## First mainnet test on Render
+
+- The public preview returns Jupiter quotes. The hosted first test starts the
+  local signer and worker with persistent vault secrets. A wallet allowlist
+  limits who can open orders, and the deployment applies the smoke-test limits.
+
 ## 2026-12-08 — read-only recovery deployment
 
 - Updated Next.js to 16.5.1 and React to 19.3.1.

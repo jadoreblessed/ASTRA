@@ -13,7 +13,7 @@ import { checkBasketShape, checkFresh, checkOrderSize, platformFee, splitByWeigh
 import { limits, tradingGate } from "../policy/limits.js";
 import { costsFor, vaultMinLamports, type Costs } from "../services/costs.js";
 import { checkDeposit, checkWalletFunds, markPaid } from "../services/orders.js";
-import { signer } from "../signer/client.js";
+import { signer, signerUp } from "../signer/client.js";
 import { basketView } from "../services/views.js";
 import { unitsFor } from "../services/nav.js";
 import { randomId } from "../util/crypto.js";
@@ -76,7 +76,7 @@ const fromRaw = (raw: bigint | string, decimals: number) => Number(BigInt(raw)) 
 /** Short-lived quote cache: the panel re-asks as you type. */
 const cache = new Map<string, { at: number; body: unknown }>();
 
-export async function tradeRoutes(app: FastifyInstance): Promise<void> {
+export async function quoteRoutes(app: FastifyInstance): Promise<void> {
   app.post("/api/quote", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     const p = tradeBody.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: "Bad quote request." });
@@ -146,10 +146,12 @@ export async function tradeRoutes(app: FastifyInstance): Promise<void> {
     }
     // What the network will cost, and who pays. A quote still works if this can't be read.
     let costs: Costs | null = null;
-    try {
-      costs = await costsFor({ shareMint: b.shareMint, curated: b.curated, side, currency, legs: costLegs(legs, curMint), wallet: u?.wallet ?? null });
-    } catch (err) {
-      req.log.warn({ err: String(err) }, "couldn't price the network fee");
+    if (!config.ASTRA_READ_ONLY) {
+      try {
+        costs = await costsFor({ shareMint: b.shareMint, curated: b.curated, side, currency, legs: costLegs(legs, curMint), wallet: u?.wallet ?? null });
+      } catch (err) {
+        req.log.warn({ err: String(err) }, "couldn't price the network fee");
+      }
     }
     body = {
       ...body,
@@ -167,14 +169,22 @@ export async function tradeRoutes(app: FastifyInstance): Promise<void> {
     cache.set(key, { at: Date.now(), body });
     return body;
   });
+}
 
+export async function tradeRoutes(app: FastifyInstance): Promise<void> {
   app.post("/api/orders", async (req, reply) => {
     const u = await requireUser(req, reply);
     if (!u) return;
+    if (config.ASTRA_FIRST_TEST_WALLET && (u.custodial || u.wallet !== config.ASTRA_FIRST_TEST_WALLET)) {
+      return reply.code(403).send({ error: "Trading is limited to the first tester's wallet.", code: "wallet_not_allowed" });
+    }
     const p = tradeBody.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: "Bad order." });
     const t = await tradingGate();
     if (!t.ok) return reply.code(403).send({ error: t.reason, code: t.code });
+    if (config.ASTRA_FIRST_TEST_WALLET && !(await signerUp())) {
+      return reply.code(503).send({ error: "Trading is warming up. Try again in a moment.", code: "signer_unreachable" });
+    }
 
     const b = await basketView(p.data.basket);
     if (!b) return reply.code(404).send({ error: "No such basket." });
@@ -197,6 +207,9 @@ export async function tradeRoutes(app: FastifyInstance): Promise<void> {
     }
     const vault = await vaultAddress();
     const vaultLamports = await chain.balanceOf(vault).catch(() => null);
+    if (config.ASTRA_FIRST_TEST_WALLET && vaultLamports === null) {
+      return reply.code(503).send({ error: "The vault balance could not be verified.", code: "vault_unavailable" });
+    }
     if (vaultLamports !== null && vaultLamports < (await vaultMinLamports())) {
       return reply.code(503).send({ error: "Trading is paused: the vault needs topping up.", code: "vault_low" });
     }

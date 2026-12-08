@@ -8,7 +8,7 @@ import { migrate } from "./util/migrate.js";
 import { seed } from "./services/seed.js";
 import { siteRoutes } from "./routes/site.js";
 import { authRoutes } from "./routes/auth.js";
-import { tradeRoutes } from "./routes/trade.js";
+import { quoteRoutes, tradeRoutes } from "./routes/trade.js";
 import { adminRoutes } from "./routes/admin.js";
 import { startWorker } from "./workers/index.js";
 
@@ -26,6 +26,7 @@ export async function buildApi() {
   });
   await app.register(siteRoutes);
   await app.register(authRoutes);
+  await app.register(quoteRoutes);
   if (!config.ASTRA_READ_ONLY) {
     await app.register(tradeRoutes);
     await app.register(adminRoutes);
@@ -43,7 +44,7 @@ export async function startApi(): Promise<void> {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   startApi().then(async () => {
-    if (config.ASTRA_READ_ONLY) await startWorker();
+    if (config.ASTRA_READ_ONLY || config.ASTRA_FIRST_TEST_WALLET) await startWorker();
   }).catch((err) => {
     log.error({ err }, "api failed to start");
     process.exit(1);

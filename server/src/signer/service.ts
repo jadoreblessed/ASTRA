@@ -640,6 +640,7 @@ export function buildSigner(): FastifyInstance {
 }
 
 export async function startSigner(): Promise<void> {
+  if (config.ASTRA_FIRST_TEST_WALLET) await openVault();
   const app = buildSigner();
   await app.listen({ port: config.SIGNER_PORT, host: config.SIGNER_HOST });
   log.info({ port: config.SIGNER_PORT, host: config.SIGNER_HOST, trading: config.TRADING_ENABLED }, "signer listening");

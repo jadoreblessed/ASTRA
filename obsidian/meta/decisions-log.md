@@ -10,6 +10,18 @@ consequences. Use [[templates/adr-note]] for new entries. Newest first.
 
 ---
 
+## ADR-0046 — A wallet-restricted mainnet smoke test on Render
+
+- **Status:** Accepted
+
+The hosted test reuses the site, API, worker and signer. It requires a persistent
+sealed vault and a single tester wallet before it starts the loopback signer.
+The deployment caps buys at 2 USD and retains the 0.05 SOL platform spend cap.
+The worker pauses while the free instance sleeps, so the first test is run with
+the order page open until the position and payout are verified.
+
+---
+
 ## ADR-0045 — The platform pays once; the buyer pays the network; plain Ubuntu, no Docker
 
 - **Status:** Accepted
